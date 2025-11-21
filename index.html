@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JavaScript Fundamentals Quiz</title>
+    <!-- Tailwind CSS CDN for modern styling --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font --><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- jQuery CDN --><script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <style>
+        body {
+            font-family:Cambria, Cochin, Georgia, Times, 'Times New Roman', serif;
+            background-color: #F7DDE3; /* Previous lighter pink background */
+        }
+        .quiz-container {
+            max-width: 768px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .question-card {
+            /* Note: This card is now transparent, showing the body background color */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease-in-out;
+        }
+        .option-button {
+            padding: 12px 20px;
+            border-radius: 0.5rem;
+            text-align: left;
+            transition: all 0.15s ease;
+            margin-bottom: 8px;
+            border: 1px solid #e5e7eb;
+            /* Added background color for options to be visible against the overall transparent card */
+            background-color: rgba(255, 255, 255, 0.5); /* Semi-transparent white for definition */
+        }
+        .option-button:hover:not(.selected):not(.correct):not(.incorrect) {
+            background-color: #fce7f3; /* Light pink hover */
+            border-color: #f0abfc; 
+        }
+        .option-button.selected {
+            background-color: #fbcfe8; /* Pink-300 selected */
+            border-color: #e879f9; /* Pink-500 selected border */
+        }
+        .option-button.correct {
+            background-color: #d1fae5; /* Green-100 */
+            border-color: #34d399; /* Green-400 */
+            pointer-events: none; /* Disable interaction after showing result */
+        }
+        .option-button.incorrect {
+            background-color: #fee2e2; /* Red-100 (Unchanged) */
+            border-color: #f87171; /* Red-400 (Unchanged) */
+            pointer-events: none; /* Disable interaction after showing result */
+        }
+        .control-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        /* Style adjustments for better visibility against transparent background */
+        #standing-tally {
+             /* Making the tally slightly opaque white for better contrast */
+            background-color: rgba(255, 255, 255, 0.5);
+        }
+        #quiz-controls {
+            /* Making controls slightly opaque white for better contrast */
+            background-color: rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="quiz-container">
+        <!-- Header & Class Standing Tally --><header class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">JavaScript Quiz Challenge</h1>
+            <!-- Tally is now slightly opaque white --><div id="standing-tally" class="p-4 rounded-lg shadow border border-gray-200">
+                <!-- Text color changed to green-600 --><h2 class="text-xl font-semibold text-green-600 mb-2">🎓 Class Standing</h2>
+                <div class="flex justify-between text-gray-600 text-sm mb-1">
+                    <!-- Note: The JS will update this text correctly -->
+                    <span id="progress-text">Question 1 of 10</span>
+                    <span id="score-text" class="font-bold">Score: 0</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <!-- Progress bar color changed to green-600 --><div id="progress-bar" class="bg-green-600 h-2.5 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Quiz Area --><main id="quiz-area" class="space-y-6">
+            <!-- Question card will be injected here by jQuery --></main>
+
+        <!-- Navigation/Control --><!-- Controls are now slightly opaque white --><div id="quiz-controls" class="flex justify-between mt-8 p-4 rounded-lg shadow-md">
+            <!-- Previous button changed to light pink --><button id="prev-btn" class="control-button bg-[#F7DDE3] text-gray-800 px-6 py-3 rounded-xl font-semibold hover:bg-[#F2CCD6] transition" disabled>
+                &larr; Previous
+            </button>
+            <!-- Next button changed to darker pink --><button id="next-btn" class="control-button bg-[#E39CB2] text-white px-8 py-3 rounded-xl font-bold hover:bg-[#D78B9F] transition">
+                Next &rarr;
+            </button>
+            <!-- Submit button will match the darker pink for consistency --><button id="submit-btn" class="control-button bg-[#E39CB2] text-white px-8 py-3 rounded-xl font-bold hover:bg-[#D78B9F] transition hidden">
+                Submit Quiz
+            </button>
+        </div>
+
+        <!-- Result Modal (Hidden by default) --><div id="result-modal" class="hidden fixed inset-0 bg-gray-800 bg-opacity-75 flex items-center justify-center p-4 z-50">
+            <!-- Modal card background changed to white for contrast --><div class="bg-white p-8 rounded-xl max-w-lg w-full text-center">
+                <!-- Heading color changed to green-700 --><h2 class="text-3xl font-extrabold text-green-700 mb-4">Quiz Complete!</h2>
+                <p class="text-xl text-gray-700 mb-6">Your final Class Standing:</p>
+                <p id="final-score" class="text-6xl font-black text-green-600 mb-6"></p>
+                <p id="final-message" class="text-lg text-gray-600 mb-8"></p>
+                <!-- Restart button will now match the darker pink for consistency --><button id="restart-btn" class="bg-[#E39CB2] text-white px-8 py-3 rounded-xl font-bold hover:bg-[#D78B9F] transition">
+                    Try Again
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            // --- 1. Quiz Data Structure ---
+            const quizData = [
+                {
+                    id: 1,
+                    question: "Who created JavaScript?",
+                    type: "mcq",
+                    options: ["Tim Berners-Lee", "Brendan Eich", "Bill Gates", "Mark Zuckerberg"],
+                    answer: "Brendan Eich", // Correct answer for checking
+                },
+                {
+                    id: 2,
+                    question: "The programming language that makes web pages interactive is called __________.",
+                    type: "fill_in",
+                    answer: "JavaScript", // Correct answer for checking
+                },
+                {
+                    id: 3,
+                    question: "Which keyword is used to stop a loop?",
+                    type: "mcq",
+                    options: ["break", "stop", "end", "halt"],
+                    answer: "break", // Correct answer for checking
+                },
+                {
+                    id: 4,
+                    question: "What does the typeof operator do?",
+                    type: "mcq",
+                    options: ["Checks equality", "Determines the variable’s data type", "Converts data", "Declares variables"],
+                    answer: "Determines the variable’s data type", // Correct answer for checking
+                },
+                {
+                    id: 5,
+                    question: "A collection of HTML elements represented as a tree structure is known as the __________.",
+                    type: "fill_in",
+                    answer: "Document Object Model", // Correct answer for checking
+                },
+                {
+                    id: 6,
+                    question: "What is the correct syntax to output data to the console?",
+                    type: "mcq",
+                    options: ["console.write()", "console.log()", "print()", "document.console()"],
+                    answer: "console.log()", // Correct answer for checking
+                },
+                {
+                    id: 7,
+                    question: "The part of JavaScript that responds to user actions such as clicking or typing is called __________.",
+                    type: "fill_in",
+                    answer: "Event Handling", // Correct answer for checking
+                },
+                {
+                    id: 8,
+                    question: "What is the purpose of return in a function?",
+                    type: "mcq",
+                    options:["Ends the loop", "Sends a value back to the caller", "Declares a new variable", "Display a message"],
+                    answer: "Sends a value back to the caller", // Correct answer for checking
+                },
+                {
+                    id: 9,
+                    question: "Which of the following is a valid event in JavaScript?",
+                    type: "mcq",
+                    options: ["onpress", "onload", "onstart", "onrun"],
+                    answer: "onload", // Correct answer for checking
+                },
+                {
+                    id: 10,
+                    question: "Which of the following is NOT a JavaScript data type?",
+                    type: "mcq",
+                    options: ["Number", "String", "Character", "Boolean"],
+                    answer: "Character", // Correct answer for checking
+                }
+            ];
+
+            // --- 2. State Variables ---
+            let currentQuestionIndex = 0;
+            const userAnswers = new Array(quizData.length).fill(null);
+            let score = 0;
+
+            // --- 3. Utility Functions ---
+
+            // Function to normalize strings for fill-in-the-blank checking
+            const normalizeAnswer = (str) => {
+                if (!str) return '';
+                // Trim whitespace, convert to lowercase, and remove common punctuation
+                return str.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "");
+            };
+
+            const calculateScore = () => {
+                score = 0;
+                quizData.forEach((q, index) => {
+                    const userAnswer = userAnswers[index];
+                    if (userAnswer !== null) {
+                        if (q.type === 'mcq') {
+                            if (userAnswer === q.answer) {
+                                score++;
+                            }
+                        } else if (q.type === 'fill_in') {
+                            // Check fill-in-the-blank with normalization
+                            if (normalizeAnswer(userAnswer) === normalizeAnswer(q.answer)) {
+                                score++;
+                            }
+                        }
+                    }
+                });
+                return score;
+            };
+
+            const updateTally = () => {
+                const totalQuestions = quizData.length;
+                const progressPercentage = ((currentQuestionIndex + 1) / totalQuestions) * 100;
+                const attemptedQuestions = userAnswers.filter(a => a !== null).length;
+
+                $('#progress-text').text(`Question ${currentQuestionIndex + 1} of ${totalQuestions} (${attemptedQuestions} attempted)`);
+                $('#score-text').text(`Score: ${calculateScore()}`);
+                $('#progress-bar').css('width', `${progressPercentage}%`);
+            };
+
+            const updateControls = () => {
+                const total = quizData.length;
+
+                // Previous button
+                $('#prev-btn').prop('disabled', currentQuestionIndex === 0);
+
+                // Next button
+                if (currentQuestionIndex < total - 1) {
+                    $('#next-btn').show().prop('disabled', false);
+                    $('#submit-btn').hide();
+                } else {
+                    $('#next-btn').hide();
+                    $('#submit-btn').show().prop('disabled', false);
+                }
+            };
+
+            // --- 4. Question Rendering ---
+            const renderQuestion = (index) => {
+                const q = quizData[index];
+                let questionHtml = '';
+                const userAnswer = userAnswers[index];
+
+                if (q.type === 'mcq') {
+                    // Render Multiple Choice Question
+                    const optionsHtml = q.options.map((option, i) => {
+                        // Option marker is capitalized (A, B, C, D)
+                        const optionMarker = String.fromCharCode(65 + i);
+                        // Removed bg-white here, relied on CSS style for background color
+                        let buttonClass = 'option-button text-gray-800 w-full'; 
+                        if (userAnswer === option) {
+                            buttonClass += ' selected';
+                        }
+                        return `
+                            <button class="${buttonClass}" data-index="${index}" data-answer="${option}">
+                                <span class="font-bold mr-2">${optionMarker})</span> ${option}
+                            </button>
+                        `;
+                    }).join('');
+
+                    questionHtml = `
+                        <div class="options-container mt-4 space-y-2">
+                            ${optionsHtml}
+                        </div>
+                    `;
+                } else if (q.type === 'fill_in') {
+                    // Render Fill-in-the-Blank Question
+                    questionHtml = `
+                        <div class="mt-4">
+                            <!-- Fill-in input retains white background for usability -->
+                            <input type="text" 
+                                class="fill-in-input w-full p-3 border-2 border-gray-300 rounded-lg focus:border-green-500 focus:ring-green-500 transition bg-white" 
+                                placeholder="Type your answer here..."
+                                value="${userAnswer !== null ? userAnswer : ''}"
+                                data-index="${index}">
+                            <p class="text-sm text-gray-500 mt-2">Hint: Please be accurate, capitalization does matter and don't use acronym.</p>
+                        </div>
+                    `;
+                }
+
+                // Main Card Structure (Background removed here to make it transparent)
+                const card = `
+                    <div id="q-${index}" class="question-card p-6 rounded-xl border border-gray-200">
+                        <p class="text-sm font-semibold text-gray-500 mb-2">Question ${index + 1}</p>
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">${q.question}</h3>
+                        ${questionHtml}
+                    </div>
+                `;
+
+                $('#quiz-area').html(card);
+                updateTally();
+                updateControls();
+            };
+
+            // --- 5. Event Handlers (jQuery Events) ---
+
+            // ** 5a. Multiple Choice Selection (Delegated Event)**
+            $('#quiz-area').on('click', '.option-button:not(.correct):not(.incorrect)', function() {
+                const $button = $(this);
+                const qIndex = $button.data('index');
+                const answer = $button.data('answer');
+
+                // Clear previous selection and mark new one
+                $(`#q-${qIndex} .option-button`).removeClass('selected');
+                $button.addClass('selected');
+
+                // Update state
+                userAnswers[qIndex] = answer;
+                updateTally();
+            });
+
+            // ** 5b. Fill-in-the-Blank Input (Delegated Event)**
+            $('#quiz-area').on('input', '.fill-in-input', function() {
+                const $input = $(this);
+                const qIndex = $input.data('index');
+                const value = $input.val();
+
+                // Update state
+                userAnswers[qIndex] = value.trim();
+                updateTally();
+            });
+
+            // ** 5c. Navigation Controls **
+            $('#next-btn').on('click', function() {
+                if (currentQuestionIndex < quizData.length - 1) {
+                    currentQuestionIndex++;
+                    renderQuestion(currentQuestionIndex);
+                }
+            });
+
+            $('#prev-btn').on('click', function() {
+                if (currentQuestionIndex > 0) {
+                    currentQuestionIndex--;
+                    renderQuestion(currentQuestionIndex);
+                }
+            });
+
+            // ** 5d. Submit Button **
+            $('#submit-btn').on('click', function() {
+                const finalScore = calculateScore();
+                const total = quizData.length;
+                let message = '';
+
+                if (finalScore === total) {
+                    message = "Perfect score! You're a JavaScript master!";
+                } else if (finalScore >= total / 2) {
+                    message = "Great effort! You've got a solid foundation in JavaScript.";
+                } else {
+                    message = "Keep studying the fundamentals! ";
+                }
+
+                $('#final-score').text(`${finalScore}/${total}`);
+                $('#final-message').text(message);
+                $('#result-modal').removeClass('hidden').addClass('flex');
+            });
+
+            // ** 5e. Restart Button **
+            $('#restart-btn').on('click', function() {
+                // Reset state
+                currentQuestionIndex = 0;
+                userAnswers.fill(null);
+                score = 0;
+
+                // Hide modal and re-render quiz
+                $('#result-modal').removeClass('flex').addClass('hidden');
+                renderQuestion(currentQuestionIndex);
+            });
+
+            // --- 6. Initialization ---
+            renderQuestion(currentQuestionIndex);
+        });
+    </script>
+</body>
+</html>
+
